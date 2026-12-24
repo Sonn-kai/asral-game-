@@ -1,0 +1,797 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#10182b">
+<title>ASTRA: Grand Crown — 2D Live Idle RPG</title>
+<style>
+  * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+    background: #060a14; color: #fff; overflow: hidden;
+  }
+  body { display: flex; justify-content: center; }
+  .game {
+    width: 100%; max-width: 480px; height: 100vh;
+    position: relative; overflow: hidden;
+    background: #0d1526; display: flex; flex-direction: column;
+    box-shadow: 0 0 40px rgba(0,0,0,0.9);
+  }
+
+  /* ===== HEADER PERSISTEN ===== */
+  .top {
+    height: 64px; flex-shrink: 0; z-index: 40;
+    padding: 4px 8px; display: flex; align-items: center; gap: 6px;
+    background: linear-gradient(180deg, #0b1428f5, #122140e8);
+    border-bottom: 1.5px solid #d4af3766;
+  }
+  .avatar-wrap { position: relative; width: 48px; height: 48px; flex-shrink: 0; }
+  .avatar {
+    width: 46px; height: 46px; border-radius: 50%;
+    border: 2.5px solid #f7d87c; overflow: hidden;
+    background: radial-gradient(circle, #4a2a6b, #1a102b);
+    display: grid; place-items: center; font-size: 24px;
+  }
+  .rank-tag {
+    position: absolute; bottom: -2px; left: 50%; transform: translateX(-50%);
+    background: linear-gradient(90deg, #b8860b, #ffd700);
+    color: #241800; font-size: 8px; font-weight: 900;
+    padding: 1px 5px; border-radius: 6px; white-space: nowrap;
+  }
+  .player { flex: 1; min-width: 0; }
+  .player-row { display: flex; align-items: center; gap: 4px; }
+  .vip-badge {
+    background: linear-gradient(135deg, #ffd700, #d48806);
+    color: #2a1800; font-size: 9px; font-weight: 900;
+    padding: 1px 5px; border-radius: 6px;
+  }
+  .player b { font-size: 13px; color: #fff; }
+  .lv-tag { font-size: 10px; color: #ffe7a4; margin-left: 2px; }
+  .power { font-size: 11px; color: #ffe066; font-weight: 900; margin-top: 2px; text-shadow: 0 1px 2px #000; }
+  .res-row { display: flex; gap: 4px; }
+  .res {
+    background: #0b1930cc; border: 1px solid #d4af3788;
+    border-radius: 12px; padding: 3px 7px; font-size: 10px; font-weight: 800;
+    display: flex; align-items: center; gap: 3px; color: #fff5d6;
+  }
+  .res .plus {
+    background: #d4af37; color: #1b1200; border-radius: 50%;
+    width: 13px; height: 13px; display: inline-grid; place-items: center;
+    font-size: 10px; font-weight: 900; margin-left: 2px; cursor: pointer;
+  }
+
+  /* ===== VIEWPORT ===== */
+  .viewport { flex: 1; position: relative; overflow: hidden; }
+  .view { position: absolute; inset: 0; display: none; flex-direction: column; overflow: hidden; }
+  .view.active { display: flex; }
+
+  /* ===== 1. KOTA UTAMA ===== */
+  #view-city {
+    background: linear-gradient(180deg, #5db3e4 0%, #9cd8f5 36%, #6495c4 66%, #243b61 100%);
+  }
+  .beam {
+    position: absolute; top: 0; left: 50%; transform: translateX(-50%);
+    width: 18px; height: 65%;
+    background: linear-gradient(180deg, #fff 0%, #6ee7ff88 45%, transparent 100%);
+    filter: blur(4px); pointer-events: none;
+  }
+  .city-events {
+    position: relative; z-index: 6; padding: 6px 6px 2px;
+    display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px;
+  }
+  .ev-btn {
+    border: 0; background: transparent; color: #fff; text-align: center;
+    padding: 0; font-size: 8.5px; font-weight: 800; text-shadow: 0 1px 3px #000; cursor: pointer;
+  }
+  .ev-btn i {
+    display: grid; place-items: center; margin: 0 auto 2px;
+    width: 34px; height: 34px; border-radius: 10px; font-style: normal; font-size: 16px;
+    background: linear-gradient(145deg, #fff3d1, #9ac6f5);
+    border: 1.5px solid #ffd875; box-shadow: 0 2px 5px #0008;
+  }
+  .citadel-art {
+    position: absolute; inset: 22% 0 0; pointer-events: none;
+    background:
+      radial-gradient(circle at 50% 42%, #8be9ff44 0%, transparent 45%),
+      linear-gradient(180deg, transparent 50%, #1c3154 100%);
+  }
+  .bldg {
+    position: absolute; z-index: 5;
+    background: linear-gradient(180deg, #1b3158dd, #0f1f3ddd);
+    border: 1.5px solid #ffe49e; border-radius: 8px;
+    color: #ffe8a3; font-size: 10px; font-weight: 900;
+    padding: 5px 9px; cursor: pointer; box-shadow: 0 4px 10px #0008;
+  }
+  .bldg.summon { left: 50%; transform: translateX(-50%); top: 54%; border-color: #70e1ff; color: #fff; }
+  .bldg.forge { right: 12%; top: 44%; }
+  .bldg.temple { left: 10%; top: 38%; }
+  .side-rail {
+    position: absolute; z-index: 8; top: 34%; display: flex; flex-direction: column; gap: 8px;
+  }
+  .side-rail.left { left: 6px; }
+  .side-rail.right { right: 6px; top: 62%; }
+  .rail-btn {
+    width: 38px; height: 38px; border-radius: 10px;
+    background: #10203be0; border: 1.5px solid #e7cd8b;
+    color: #fff; font-size: 16px; display: grid; place-items: center; cursor: pointer;
+    position: relative;
+  }
+  .rail-btn small { font-size: 7px; font-weight: 800; margin-top: -2px; display: block; }
+  .dot-red {
+    position: absolute; top: -3px; right: -3px; width: 9px; height: 9px;
+    background: #ff3b30; border-radius: 50%; border: 1px solid #fff;
+  }
+  .idle-chest {
+    position: absolute; left: 8px; bottom: 10px; z-index: 9;
+    background: linear-gradient(145deg, #3c2a10, #1e1608);
+    border: 1.5px solid #ffd700; border-radius: 12px;
+    padding: 5px 9px; text-align: center; cursor: pointer;
+    box-shadow: 0 4px 12px #000a;
+  }
+  .idle-chest .chest-ic { font-size: 26px; display: block; }
+  .idle-chest span { font-size: 9px; font-weight: 800; color: #ffe58a; }
+
+  /* ===== 2. LAYAR BERTARUNG ===== */
+  #view-battle {
+    background: linear-gradient(180deg, #1b284f 0%, #3a4a78 30%, #4b7352 62%, #29452d 100%);
+  }
+  .stage-map { flex: 1; position: relative; padding: 10px; }
+  .moon {
+    position: absolute; top: 18px; left: 50%; transform: translateX(-50%);
+    width: 120px; height: 120px; border-radius: 50%;
+    background: radial-gradient(circle, #eef6ffaa, #88aadd33 60%, transparent 75%);
+  }
+  .stage-badge {
+    position: absolute; left: 50%; top: 44%; transform: translate(-50%, -50%);
+    background: rgba(16, 26, 48, 0.9); border: 2px solid #ffe39a;
+    border-radius: 12px; padding: 6px 14px; text-align: center; z-index: 5;
+  }
+  .stage-badge b { color: #ffe39a; font-size: 13px; display: block; }
+  .stage-badge small { color: #d6e4ff; font-size: 10px; }
+  .battle-field {
+    height: 175px; position: relative; z-index: 6;
+    display: flex; align-items: flex-end; justify-content: space-between;
+    padding: 0 10px 14px;
+    background: linear-gradient(0deg, #182b1cdd 60%, transparent);
+  }
+  .squad-row { display: flex; gap: 2px; align-items: flex-end; }
+  .b-hero {
+    text-align: center; animation: bob 2.2s ease-in-out infinite;
+    transition: transform 0.16s;
+  }
+  .b-hero.lunge { transform: translateX(38px) scale(1.15); }
+  .b-hero .sp { width: 54px; height: 72px; display: flex; align-items: center; justify-content: center; filter: drop-shadow(0 4px 4px #000); }
+  .b-hero small { display: block; font-size: 8px; font-weight: 800; color: #ffe58a; }
+  .b-enemy { text-align: center; animation: bob 2.6s ease-in-out infinite; transition: transform .15s, filter .15s; }
+  .b-enemy.hit { transform: translateX(10px) scale(0.92); filter: brightness(2.2); }
+  .b-enemy .sp { font-size: 56px; filter: drop-shadow(0 6px 8px #000); }
+  @keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+  .battle-ctrl {
+    padding: 8px 10px; background: #0c162b; border-top: 1px solid #d4af3766;
+    display: flex; gap: 6px; z-index: 7;
+  }
+  .btn-b {
+    flex: 1; padding: 9px 4px; border-radius: 10px; border: 1.5px solid #ffe4a0;
+    font-weight: 900; font-size: 11px; cursor: pointer;
+    background: linear-gradient(135deg, #ffe6a1, #e67e22); color: #24180b;
+  }
+  .btn-b.ult { background: linear-gradient(135deg, #9b59b6, #e91e63); color: #fff; border-color: #f3c6ff; }
+  .btn-b.auto { background: #1c2f54; color: #9fc7ff; border-color: #5a7eb8; }
+  .btn-b.auto.on { background: linear-gradient(135deg, #27ae60, #2ecc71); color: #fff; border-color: #a6f4c5; }
+  .dmg-pop {
+    position: absolute; z-index: 12; pointer-events: none; font-weight: 900; font-size: 18px;
+    color: #ffe58a; text-shadow: 0 2px 4px #000; animation: popUp 0.8s ease-out forwards;
+  }
+  @keyframes popUp { 0% { opacity: 1; transform: translateY(0); } 100% { opacity: 0; transform: translateY(-45px); } }
+
+  /* ===== 3. LAYAR PAHLAWAN ===== */
+  #view-heroes, #view-bag, #view-hero-detail {
+    background: linear-gradient(180deg, #161d34, #0c1020);
+    overflow-y: auto; padding: 10px;
+  }
+  .sub-header {
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 12px; font-weight: 800; color: #ffe58a; margin-bottom: 8px;
+  }
+  .hero-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .h-card {
+    position: relative; border-radius: 8px; overflow: hidden; cursor: pointer;
+    border: 2px solid #8faadc; background: linear-gradient(160deg, #2b3f6b, #141e38);
+    aspect-ratio: 3 / 4.2; display: flex; flex-direction: column; justify-content: space-between; padding: 3px;
+  }
+  .h-card.ssr { border-color: #ffd700; background: linear-gradient(160deg, #6e283b, #29122b); }
+  .h-card.sr { border-color: #c06bff; background: linear-gradient(160deg, #43286e, #1a1230); }
+  .h-card .h-art { flex: 1; width: 100%; display: flex; align-items: center; justify-content: center; font-size: 36px; overflow: hidden; }
+  .h-card .h-tag {
+    position: absolute; top: 3px; right: 3px; background: #c0392b; z-index: 2;
+    color: #fff; font-size: 7px; font-weight: 900; padding: 1px 4px; border-radius: 4px;
+  }
+  .h-card .h-foot {
+    background: #0a1020cc; border-radius: 4px; padding: 2px 3px;
+    display: flex; justify-content: space-between; font-size: 8px; font-weight: 800;
+  }
+
+  /* Detail Hero */
+  #view-hero-detail {
+    background: radial-gradient(circle at 50% 35%, #7a1c1c 0%, #2b0b0b 60%, #120606 100%);
+    padding: 10px 10px 16px;
+  }
+  .hd-top { display: flex; justify-content: space-between; font-size: 11px; color: #ffe58a; }
+  .hd-stage {
+    position: relative; height: 220px; display: flex; align-items: center; justify-content: center;
+  }
+  .hd-char {
+    width: 190px; height: 215px; display: flex; align-items: center; justify-content: center;
+    font-size: 94px; filter: drop-shadow(0 0 22px #ff7b00);
+    animation: bob 3s ease-in-out infinite;
+  }
+  .eq-col { position: absolute; top: 14px; display: flex; flex-direction: column; gap: 14px; }
+  .eq-col.left { left: 4px; }
+  .eq-col.right { right: 4px; }
+  .eq-slot {
+    width: 48px; height: 48px; border-radius: 10px;
+    background: #2b1038cc; border: 2px solid #d46bff;
+    display: grid; place-items: center; font-size: 22px;
+  }
+  .hd-power {
+    text-align: center; font-size: 18px; font-weight: 900; color: #ffe066;
+    margin: 2px 0 8px; text-shadow: 0 2px 6px #000;
+  }
+  .hd-stats {
+    background: rgba(10, 6, 6, 0.65); border: 1px solid #d4af3755;
+    border-radius: 10px; padding: 8px; display: grid; grid-template-columns: repeat(3, 1fr);
+    gap: 6px; font-size: 10px; margin-bottom: 8px;
+  }
+  .hd-skills { display: flex; justify-content: center; gap: 7px; margin-bottom: 10px; }
+  .sk-box {
+    width: 46px; height: 46px; border-radius: 8px; cursor: pointer;
+    background: #3a1208; border: 1.5px solid #ff9933; position: relative;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    font-size: 20px; transition: transform 0.15s;
+  }
+  .sk-box:active { transform: scale(0.92); }
+  .sk-box small {
+    position: absolute; bottom: -1px; left: 0; right: 0;
+    background: #000c; font-size: 7px; font-weight: 800; color: #ffd966;
+    text-align: center; border-radius: 0 0 6px 6px; padding: 1px 0;
+  }
+  .hd-btns { display: flex; gap: 8px; }
+  .hd-btns button {
+    flex: 1; padding: 9px; border-radius: 8px; border: 1px solid #ffe4a0;
+    font-weight: 900; font-size: 12px; cursor: pointer;
+    background: linear-gradient(135deg, #ffe6a1, #d4a052); color: #2a1800;
+  }
+  .hd-btns button.up { background: linear-gradient(135deg, #56ccf2, #2f80ed); color: #fff; border-color: #aee6ff; }
+
+  /* ===== 4. LAYAR TAS ===== */
+  .inv-tabs { display: flex; gap: 4px; margin-bottom: 8px; }
+  .inv-tab {
+    flex: 1; text-align: center; padding: 5px 2px; font-size: 10px; font-weight: 800;
+    background: #1b2847; border: 1px solid #445a8a; border-radius: 6px; color: #b8c9e8;
+  }
+  .inv-tab.active { background: linear-gradient(180deg, #e7cd8b, #b89143); color: #1a1200; }
+  .inv-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+  .inv-slot {
+    aspect-ratio: 1; border-radius: 8px; position: relative;
+    display: grid; place-items: center; font-size: 26px;
+    background: #1a1a2e; border: 2px solid #8a8fb5;
+  }
+  .inv-slot.red { border-color: #ff4d4f; background: radial-gradient(circle, #5e1920, #1e0a0c); }
+  .inv-slot.gold { border-color: #ffd700; background: radial-gradient(circle, #5e4414, #1e1608); }
+  .inv-slot.purple { border-color: #b84dff; background: radial-gradient(circle, #3d185e, #150924); }
+  .inv-slot .qty {
+    position: absolute; right: 3px; bottom: 1px; font-size: 9px; font-weight: 900;
+    text-shadow: 0 1px 2px #000;
+  }
+
+  /* ===== 5. LAYAR SUMMON ===== */
+  #view-summon {
+    background: linear-gradient(180deg, #3c2640 0%, #6b3d59 38%, #1e182e 100%);
+    padding: 10px; justify-content: space-between;
+  }
+  .pity-bar-wrap {
+    background: #0d1528cc; border: 1px solid #d4af37; border-radius: 10px; padding: 6px 8px;
+  }
+  .pity-bg { width: 100%; height: 8px; background: #263552; border-radius: 4px; overflow: hidden; margin-top: 3px; }
+  .pity-fill { height: 100%; background: linear-gradient(90deg, #52c41a, #a0e85a); transition: width .2s; }
+  .sum-banner {
+    flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; position: relative;
+  }
+  .sum-art { width: 190px; height: 220px; display: flex; align-items: center; justify-content: center; font-size: 92px; filter: drop-shadow(0 0 28px #ff99cc); animation: bob 3s ease-in-out infinite; }
+  .sum-title {
+    font-size: 26px; font-weight: 900; color: #ffe58a;
+    text-shadow: 0 3px 10px #000, 0 0 16px #ff9900; margin-top: 6px;
+  }
+  .sum-btns { display: flex; gap: 10px; margin-top: 8px; }
+  .sum-btn {
+    flex: 1; padding: 11px 6px; border-radius: 10px; font-weight: 900; font-size: 13px; cursor: pointer;
+    border: 2px solid #fff5cc; box-shadow: 0 4px 12px #0008;
+  }
+  .sum-btn.x1 { background: linear-gradient(180deg, #ffe066, #d48806); color: #241600; }
+  .sum-btn.x10 { background: linear-gradient(180deg, #ff7875, #cf1322); color: #fff; }
+
+  /* ===== BOTTOM NAV ===== */
+  .bottom {
+    height: 62px; flex-shrink: 0; z-index: 40;
+    background: linear-gradient(180deg, #162848f8, #0b1528fa);
+    border-top: 2px solid #d4af37;
+    display: grid; grid-template-columns: repeat(7, 1fr); padding: 2px;
+  }
+  .nav {
+    border: 0; background: transparent; color: #b7c9e0;
+    font-size: 8.5px; font-weight: 800; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  }
+  .nav span { font-size: 20px; }
+  .nav.active { color: #ffe49a; }
+
+  /* ===== WISH METEOR OVERLAY ===== */
+  .wish-overlay {
+    position: fixed; z-index: 100; inset: 0;
+    background: radial-gradient(circle at 50% 35%, #162447 0%, #050814 100%);
+    display: none; flex-direction: column; align-items: center; justify-content: center;
+  }
+  .wish-overlay.active { display: flex; }
+  .meteor-wrap { position: absolute; top: -15%; right: -15%; width: 140px; height: 140px; pointer-events: none; }
+  .meteor-core { position: absolute; right: 0; top: 0; width: 22px; height: 22px; border-radius: 50%; background: #fff; }
+  .meteor-tail { position: absolute; right: 10px; top: 8px; width: 260px; height: 10px; transform-origin: right center; transform: rotate(-38deg); border-radius: 10px; filter: blur(2px); }
+  .wish-overlay.anim-meteor .meteor-wrap { animation: meteorFall 1.3s cubic-bezier(0.22, 0.85, 0.35, 1) forwards; }
+  @keyframes meteorFall {
+    0% { transform: translate(0, 0) scale(0.7); opacity: 1; }
+    65% { transform: translate(-52vw, 48vh) scale(1.2); opacity: 1; }
+    100% { transform: translate(-70vw, 58vh) scale(2.8); opacity: 0; }
+  }
+  .wish-flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
+  .wish-overlay.anim-flash .wish-flash { animation: flashScreen 0.7s ease-out forwards; }
+  @keyframes flashScreen { 0% { opacity: 0; } 25% { opacity: 1; } 100% { opacity: 0; } }
+  .wish-card {
+    position: relative; z-index: 5; width: 270px; padding: 20px; border-radius: 18px;
+    text-align: center; background: #16213eee; border: 2.5px solid #ffd700;
+    opacity: 0; transform: scale(0.6); transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  }
+  .wish-card.show { opacity: 1; transform: scale(1); }
+  .action {
+    width: 100%; border: 1px solid #ffe4a0; border-radius: 10px; padding: 9px;
+    font-weight: 900; font-size: 12px; cursor: pointer;
+    background: linear-gradient(135deg, #ffe6a1, #d9a8d2); color: #241b38; margin-top: 8px;
+  }
+</style>
+</head>
+<body>
+<main class="game">
+  <!-- HEADER -->
+  <header class="top">
+    <div class="avatar-wrap">
+      <div class="avatar" id="headerAvatar">
+        <img src="assets/heroes/kirana.png" alt="Kirana" style="width:100%;height:100%;object-fit:cover;" onerror="this.style.display='none';this.nextElementSibling.style.display='inline';">
+        <span style="display:none">🧝‍♀️</span>
+      </div>
+      <div class="rank-tag">Paladin I</div>
+    </div>
+    <div class="player">
+      <div class="player-row">
+        <span class="vip-badge">VIP 11</span>
+        <b>Deww</b>
+        <span class="lv-tag">Lv.<span id="level">82</span></span>
+      </div>
+      <div class="power">⚔️ <span id="power">2.34M</span></div>
+    </div>
+    <div class="res-row">
+      <div class="res">🪙 <span id="gold">14.87M</span> <span class="plus" onclick="openDev()">+</span></div>
+      <div class="res">💎 <span id="gems">9869</span> <span class="plus" onclick="openDev()">+</span></div>
+    </div>
+  </header>
+
+  <div class="viewport" id="viewport">
+    <!-- 1. KOTA UTAMA -->
+    <section class="view active" id="view-city">
+      <div class="beam"></div>
+      <div class="citadel-art"></div>
+      <div class="city-events">
+        <button class="ev-btn" onclick="openDev()"><i>🎁</i>Promo</button>
+        <button class="ev-btn" onclick="openDev()"><i>🎫</i>Voucher</button>
+        <button class="ev-btn" onclick="switchView('summon')"><i>✨</i>Summon</button>
+        <button class="ev-btn" onclick="openInfo('Event', 'Event Grand Crown sedang berlangsung!')"><i>👑</i>Event</button>
+        <button class="ev-btn" onclick="switchView('bag')"><i>🎒</i>Tas</button>
+        <button class="ev-btn" onclick="switchView('heroes')"><i>🧝</i>Hero</button>
+        <button class="ev-btn" onclick="openDev()"><i>💎</i>Top Up</button>
+      </div>
+      <button class="bldg temple" onclick="switchView('heroes')">🏛️ Kuil Hero</button>
+      <button class="bldg forge" onclick="switchView('bag')">⚒️ Pandai Besi</button>
+      <button class="bldg summon" onclick="switchView('summon')">✨ Kuil Panggil (Summon)</button>
+
+      <div class="side-rail left">
+        <button class="rail-btn" onclick="openInfo('Teman', 'Belum ada permintaan pertemanan.')">👥<small>Teman</small><span class="dot-red"></span></button>
+        <button class="rail-btn" onclick="openInfo('Misi', 'Kalahkan monster di layar Bertarung!')">📜<small>Misi</small></button>
+        <button class="rail-btn" onclick="openInfo('Surat', 'Selamat datang di ASTRA: Grand Crown!')">✉️<small>Surat</small></button>
+      </div>
+      <div class="side-rail right">
+        <button class="rail-btn" onclick="openInfo('Ranking', 'Peringkat Server: #5')">🏆<small>Rank</small></button>
+        <button class="rail-btn" onclick="openDev()">💪<small>Uji</small></button>
+      </div>
+
+      <div class="idle-chest" onclick="claimIdle()">
+        <span class="chest-ic">🧰</span>
+        <span id="idleTimer">01:14:29</span>
+      </div>
+    </section>
+
+    <!-- 2. BERTARUNG -->
+    <section class="view" id="view-battle">
+      <div class="stage-map">
+        <div class="moon"></div>
+        <div class="stage-badge">
+          <b>Stage 12-<span id="stageNum">26</span></b>
+          <small id="enemyName">Ksatria Bayangan</small>
+        </div>
+      </div>
+      <div class="battle-field">
+        <div class="squad-row" id="battleSquad"></div>
+        <div class="b-enemy" id="battleEnemy">
+          <div class="sp" id="enemySp">🗡️</div>
+          <small style="color:#ff99cc;font-weight:800" id="enemyHpTxt">100%</small>
+        </div>
+      </div>
+      <div class="battle-ctrl">
+        <button class="btn-b auto on" id="autoBtn" onclick="toggleAuto()">🤖 Auto: ON</button>
+        <button class="btn-b" onclick="attackEnemy(1)">⚔️ Serang</button>
+        <button class="btn-b ult" onclick="attackEnemy(2.8)">✨ Ultimate</button>
+      </div>
+    </section>
+
+    <!-- 3. PAHLAWAN (GRID) -->
+    <section class="view" id="view-heroes">
+      <div class="sub-header">
+        <span>🧝 Koleksi Pahlawan (<span id="heroCount">6</span>/310)</span>
+        <span style="color:#9fc7ff">Ketuk hero untuk detail &amp; skill</span>
+      </div>
+      <div class="hero-grid" id="heroGrid"></div>
+    </section>
+
+    <!-- 3B. DETAIL PAHLAWAN -->
+    <section class="view" id="view-hero-detail">
+      <div class="hd-top">
+        <span style="cursor:pointer" onclick="switchView('heroes')">⬅ Kembali</span>
+        <b id="hdTitle">Ratu Api • Kirana</b>
+        <span>Rank 5</span>
+      </div>
+      <div class="hd-stage">
+        <div class="eq-col left">
+          <div class="eq-slot">🗡️</div>
+          <div class="eq-slot">🛡️</div>
+        </div>
+        <div class="hd-char" id="hdChar"></div>
+        <div class="eq-col right">
+          <div class="eq-slot">👑</div>
+          <div class="eq-slot">💍</div>
+        </div>
+      </div>
+      <div class="hd-power">⚔️ <span id="hdPower">588.402</span></div>
+      <div class="hd-stats">
+        <div>Lv: <b id="hdLv">232</b>/260</div>
+        <div>Role: <b id="hdRole">Mage</b></div>
+        <div>HP: <b id="hdHp">1.14M</b></div>
+        <div>ATK: <b id="hdAtk">65378</b></div>
+        <div>DEF: <b id="hdDef">2136</b></div>
+        <div>Bintang: <b id="hdStar">⭐⭐⭐⭐⭐</b></div>
+      </div>
+      <div class="hd-skills" id="hdSkills"></div>
+      <div style="text-align:center;font-size:10px;color:#ffe58a;margin-bottom:8px">Ketuk ikon skill untuk melihat efek &amp; deskripsi</div>
+      <div class="hd-btns">
+        <button onclick="switchView('heroes')">Tutup</button>
+        <button class="up" onclick="upgradeHero()">⬆ Upgrade Level</button>
+      </div>
+    </section>
+
+    <!-- 4. TAS -->
+    <section class="view" id="view-bag">
+      <div class="sub-header">
+        <span>🎒 Tas Petualang (46/500)</span>
+        <span style="cursor:pointer;color:#ff9f9f" onclick="resetGame()">Reset Save</span>
+      </div>
+      <div class="inv-tabs">
+        <div class="inv-tab active">Item</div>
+        <div class="inv-tab">Shard</div>
+        <div class="inv-tab">Gear</div>
+        <div class="inv-tab">Rune</div>
+        <div class="inv-tab">Soul</div>
+      </div>
+      <div class="inv-grid" id="invGrid"></div>
+    </section>
+
+    <!-- 5. SUMMON -->
+    <section class="view" id="view-summon">
+      <div class="pity-bar-wrap">
+        <div style="display:flex;justify-content:space-between;font-size:10px;font-weight:800">
+          <span>Poin Summon Legendaris</span>
+          <span style="color:#a0e85a"><span id="pityCount">654</span>/1000</span>
+        </div>
+        <div class="pity-bg"><div class="pity-fill" id="pityFill" style="width:65%"></div></div>
+      </div>
+      <div class="sum-banner">
+        <div class="sum-art">
+          <img src="assets/heroes/kirana.png" alt="Kirana" style="width:100%;height:100%;object-fit:contain;" onerror="this.style.display='none';this.nextElementSibling.style.display='inline';">
+          <span style="display:none">🧙‍♀️</span>
+        </div>
+        <div class="sum-title">SUMMON TINGGI</div>
+        <div style="font-size:11px;color:#ffe58a;margin-top:4px">Setiap 10x Summon pasti dapat Hero Legendaris!</div>
+      </div>
+      <div>
+        <div class="sum-btns">
+          <button class="sum-btn x1" onclick="doWish(1)">Summon 1x<br><small>💎 150</small></button>
+          <button class="sum-btn x10" onclick="doWish(10)">Summon 10x<br><small>💎 1500</small></button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- BOTTOM NAV -->
+  <nav class="bottom">
+    <button class="nav active" data-view="city"><span>🏰</span>Kota</button>
+    <button class="nav" data-view="heroes"><span>🧝</span>Hero</button>
+    <button class="nav" data-view="bag"><span>🎒</span>Tas</button>
+    <button class="nav" data-view="battle"><span>⚔️</span>Battle</button>
+    <button class="nav" data-view="summon"><span>🌠</span>Summon</button>
+    <button class="nav" onclick="openInfo('Arena', 'Ranking PvP #5 — terus tingkatkan Power squad!')"><span>🏆</span>Arena</button>
+    <button class="nav" onclick="openInfo('Guild', 'Guild Aktif: Ksatria Astra')"><span>🛡️</span>Guild</button>
+  </nav>
+
+  <!-- WISH METEOR OVERLAY -->
+  <div class="wish-overlay" id="wishOverlay">
+    <div class="meteor-wrap">
+      <div class="meteor-tail" id="meteorTail"></div>
+      <div class="meteor-core" id="meteorCore"></div>
+    </div>
+    <div class="wish-flash"></div>
+    <div class="wish-card" id="wishCard">
+      <div style="width:140px;height:160px;margin:0 auto 8px;display:flex;align-items:center;justify-content:center;font-size:66px;" id="wArt">🔥</div>
+      <div style="font-size:20px;margin-bottom:4px" id="wStars">⭐⭐⭐⭐⭐</div>
+      <div style="font-size:19px;font-weight:900;color:#ffe58a" id="wName">Kirana</div>
+      <div style="font-size:12px;color:#d6e4ff;margin-bottom:10px" id="wSub">SSR • Ratu Api</div>
+      <button class="action" onclick="closeWish()">Tutup &amp; Lanjutkan</button>
+    </div>
+  </div>
+
+  <!-- MODAL INFO / DEV / SKILL -->
+  <div class="modal" id="modal" style="position:fixed;inset:0;background:#000a;z-index:80;display:none;align-items:center;justify-content:center;padding:18px">
+    <div style="width:100%;max-width:340px;background:#162440;border:2px solid #e7cd8b;border-radius:16px;padding:14px">
+      <b id="mTitle" style="color:#ffe58a;font-size:15px">Info</b>
+      <div id="mBody" style="font-size:12px;margin:10px 0;line-height:1.5"></div>
+      <button class="action" onclick="document.getElementById('modal').style.display='none'">Tutup</button>
+    </div>
+  </div>
+</main>
+
+<script>
+const SAVE_KEY = 'astra_gc_v6_img';
+
+const HERO_SKILLS = {
+  kirana: [
+    { ic: '☄️', type: 'ULT', name: 'Meteor Nusantara', desc: 'Menjatuhkan hujan meteor api ke seluruh musuh sebesar 280% ATK dan memicu efek Burn selama 3 giliran.' },
+    { ic: '🔥', type: 'ATK', name: 'Bola Bara', desc: 'Menyerang 2 musuh dengan HP terendah sebesar 165% ATK.' },
+    { ic: '💥', type: 'ATK', name: 'Ledakan Magma', desc: 'Ledakan area yang mengurangi DEF musuh sebesar 20% selama 2 giliran.' },
+    { ic: '🪶', type: 'PAS', name: 'Jiwa Phoenix', desc: 'Saat HP turun di bawah 25% untuk pertama kali, memulihkan 40% Max HP.' },
+    { ic: '⚡', type: 'PAS', name: 'Amarah Api', desc: 'Meningkatkan Critical Rate +18% setiap kali musuh terkena Burn.' }
+  ],
+  bening: [
+    { ic: '🌊', type: 'ULT', name: 'Ombak Penyembuh', desc: 'Memulihkan HP seluruh sekutu sebesar 220% ATK dan menghapus 1 debuff.' },
+    { ic: '💧', type: 'ATK', name: 'Tirta Suci', desc: 'Menyembuhkan sekutu dengan HP terendah dan memberi Shield sebesar 15% Max HP.' },
+    { ic: '❄️', type: 'ATK', name: 'Kabut Embun', desc: 'Menyerang barisan depan musuh dan memperlambat SPD mereka sebesar 15%.' },
+    { ic: '✨', type: 'PAS', name: 'Berkah Hujan', desc: 'Di awal setiap giliran, memulihkan 6% Max HP sekutu dengan HP terendah.' },
+    { ic: '🛡️', type: 'PAS', name: 'Aura Tenang', desc: 'Meningkatkan Magic DEF seluruh tim sebesar +12%.' }
+  ],
+  mentari: [
+    { ic: '☀️', type: 'ULT', name: 'Sinar Pagi', desc: 'Menebas 3 musuh dengan cahaya fajar sebesar 250% ATK dan memberi efek Blind.' },
+    { ic: '🌟', type: 'ATK', name: 'Tebasan Surya', desc: 'Serangan beruntun 2x ke 1 target sebesar 130% ATK per tebasan.' },
+    { ic: '⚔️', type: 'ATK', name: 'Perisai Cahaya', desc: 'Memberikan buff ATK +18% ke seluruh baris depan selama 2 giliran.' },
+    { ic: '💪', type: 'PAS', name: 'Semangat Fajar', desc: 'Menambah Lifesteal +15% dari setiap serangan normal.' },
+    { ic: '👑', type: 'PAS', name: 'Ksatria Utama', desc: 'Meningkatkan HP maksimum diri sendiri sebesar +20%.' }
+  ],
+  salju: [
+    { ic: '🧊', type: 'ULT', name: 'Badai Es Abadi', desc: 'Membekukan seluruh musuh (Freeze) selama 1 giliran dan memberi 210% ATK damage.' },
+    { ic: '❄️', type: 'ATK', name: 'Tombak Kristal', desc: 'Menembus 1 baris musuh sebesar 150% ATK.' },
+    { ic: '💎', type: 'ATK', name: 'Pelindung Es', desc: 'Membungkus diri dengan es, mengurangi damage yang diterima sebesar 25%.' },
+    { ic: '🌬️', type: 'PAS', name: 'Hawa Dingin', desc: 'Musuh yang menyerang Salju memiliki 30% peluang terkena Slow.' },
+    { ic: '✨', type: 'PAS', name: 'Kristal Murni', desc: 'Meningkatkan damage terhadap musuh yang sedang Freeze sebesar +35%.' }
+  ],
+  ratri: [
+    { ic: '🌙', type: 'ULT', name: 'Gerhana Malam', desc: 'Melompat ke belakang musuh dengan ATK tertinggi, memberi 320% ATK burst damage.' },
+    { ic: '🗡️', type: 'ATK', name: 'Bayangan Senyap', desc: 'Serangan cepat yang mengabaikan 25% DEF target.' },
+    { ic: '🦇', type: 'ATK', name: 'Cakaran Malam', desc: 'Menyerang 1 musuh dan mencuri 15% Energi/Rage target.' },
+    { ic: '👁️', type: 'PAS', name: 'Langkah Gaib', desc: 'Meningkatkan Dodge (Menghindar) sebesar +20%.' },
+    { ic: '☠️', type: 'PAS', name: 'Eksekusi', desc: 'Meningkatkan damage sebesar +40% terhadap musuh dengan HP di bawah 30%.' }
+  ],
+  srikandi: [
+    { ic: '🏹', type: 'ULT', name: 'Panah Arjuna', desc: 'Menembakkan panah energi ke seluruh musuh sebesar 200% ATK dan memicu Taunt.' },
+    { ic: '🛡️', type: 'ATK', name: 'Benteng Bambu', desc: 'Memperkuat pertahanan seluruh tim sebesar +25% selama 2 giliran.' },
+    { ic: '⚔️', type: 'ATK', name: 'Tangkisan Kilat', desc: 'Menyerang musuh depan dan memulihkan 10% HP sendiri.' },
+    { ic: '🔥', type: 'PAS', name: 'Tekad Baja', desc: 'Mengurangi damage Critical yang diterima sebesar 30%.' },
+    { ic: '🏆', type: 'PAS', name: 'Penjaga Tanah', desc: 'Saat Srikandi masih hidup, tim menerima -8% damage area.' }
+  ]
+};
+
+let state = {
+  gold: 14870000, gems: 9869, level: 82, power: 2340000, stage: 26, pity: 654,
+  enemyHp: 100, enemyMaxHp: 100,
+  heroes: [
+    { id: 'kirana', name: 'Kirana', img: 'assets/heroes/kirana.png', title: 'Ratu Api', role: 'Mage', rarity: 'SSR', lv: 232, emoji: '🔥', deployed: true, atk: 65378, hp: '1.14M' },
+    { id: 'bening', name: 'Bening', img: 'assets/heroes/bening.png', title: 'Dewi Embun', role: 'Support', rarity: 'SSR', lv: 221, emoji: '❄️', deployed: true, atk: 52100, hp: '980K' },
+    { id: 'mentari', name: 'Mentari', img: 'assets/heroes/mentari.png', title: 'Ksatria Fajar', role: 'Warrior', rarity: 'SSR', lv: 221, emoji: '🌟', deployed: true, atk: 58400, hp: '1.05M' },
+    { id: 'salju', name: 'Salju', img: 'assets/heroes/salju.png', title: 'Putri Es', role: 'Mage', rarity: 'SR', lv: 200, emoji: '💎', deployed: true, atk: 44100, hp: '820K' },
+    { id: 'ratri', name: 'Ratri', img: 'assets/heroes/ratri.png', title: 'Penyihir Malam', role: 'Assassin', rarity: 'SR', lv: 200, emoji: '🌙', deployed: true, atk: 48200, hp: '760K' },
+    { id: 'srikandi', name: 'Srikandi', img: 'assets/heroes/srikandi.png', title: 'Penjaga Pedang', role: 'Tank', rarity: 'R', lv: 200, emoji: '⚔️', deployed: false, atk: 36000, hp: '1.25M' }
+  ]
+};
+let selectedHeroIdx = 0;
+let autoBattle = true;
+const $ = id => document.getElementById(id);
+
+function renderHeroArt(h, size = '100%') {
+  return `<img src="${h.img || ''}" alt="${h.name}" style="width:${size};height:${size};object-fit:contain;pointer-events:none;" onerror="this.style.display='none';this.nextElementSibling.style.display='inline';"><span style="display:none">${h.emoji}</span>`;
+}
+
+function fmt(n) { return n >= 1e6 ? (n / 1e6).toFixed(2) + 'M' : n >= 1e3 ? (n / 1e3).toFixed(1) + 'K' : n; }
+function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (e) {} }
+function load() {
+  try {
+    const r = localStorage.getItem(SAVE_KEY);
+    if (r) state = { ...state, ...JSON.parse(r) };
+  } catch (e) {}
+}
+function resetGame() {
+  if (!confirm('Hapus save & reset game?')) return;
+  localStorage.removeItem(SAVE_KEY); location.reload();
+}
+
+function toggleAuto() {
+  autoBattle = !autoBattle;
+  const b = $('autoBtn');
+  b.textContent = autoBattle ? '🤖 Auto: ON' : '🤖 Auto: OFF';
+  b.classList.toggle('on', autoBattle);
+}
+
+function switchView(v) {
+  document.querySelectorAll('.view').forEach(el => el.classList.remove('active'));
+  const t = $('view-' + v); if (t) t.classList.add('active');
+  document.querySelectorAll('.nav[data-view]').forEach(n => n.classList.toggle('active', n.getAttribute('data-view') === v));
+  render();
+}
+document.querySelectorAll('.nav[data-view]').forEach(b => b.addEventListener('click', () => switchView(b.getAttribute('data-view'))));
+
+function render() {
+  $('gold').textContent = fmt(state.gold);
+  $('gems').textContent = state.gems;
+  $('level').textContent = state.level;
+  $('power').textContent = fmt(state.power);
+  $('stageNum').textContent = state.stage;
+  $('heroCount').textContent = state.heroes.length;
+  $('pityCount').textContent = state.pity;
+  $('pityFill').style.width = Math.min(100, (state.pity / 1000) * 100) + '%';
+  $('enemyHpTxt').textContent = Math.max(0, Math.round((state.enemyHp / state.enemyMaxHp) * 100)) + '%';
+
+  $('heroGrid').innerHTML = state.heroes.map((h, i) => `
+    <div class="h-card ${h.rarity.toLowerCase()}" onclick="openHeroDetail(${i})">
+      ${h.deployed ? '<div class="h-tag">Deploy</div>' : ''}
+      <div class="h-art">${renderHeroArt(h)}</div>
+      <div class="h-foot"><span>${h.name}</span><span>${h.lv}</span></div>
+    </div>
+  `).join('');
+
+  $('battleSquad').innerHTML = state.heroes.filter(h => h.deployed).slice(0, 5).map((h, i) => `
+    <div class="b-hero" id="bh${i}"><div class="sp">${renderHeroArt(h)}</div><small>${h.name}</small></div>
+  `).join('');
+
+  const items = [
+    { ic: '🎫', q: 14, c: 'gold' }, { ic: '🎁', q: 2, c: 'red' }, { ic: '🗝️', q: 3, c: 'red' },
+    { ic: '🏹', q: 1, c: 'red' }, { ic: '🎟️', q: 23, c: 'gold' }, { ic: '💎', q: 63, c: 'red' },
+    { ic: '🔮', q: 4, c: 'gold' }, { ic: '📜', q: 25, c: 'gold' }, { ic: '⭐', q: 7879, c: 'purple' },
+    { ic: '🍰', q: 2, c: 'purple' }, { ic: '🧪', q: 11, c: 'gold' }, { ic: '🧭', q: 2, c: 'purple' }
+  ];
+  $('invGrid').innerHTML = items.map(it => `<div class="inv-slot ${it.c}">${it.ic}<span class="qty">${it.q}</span></div>`).join('');
+}
+
+function openHeroDetail(idx) {
+  selectedHeroIdx = idx;
+  const h = state.heroes[idx];
+  const skills = HERO_SKILLS[h.id] || HERO_SKILLS.kirana;
+  $('hdTitle').textContent = `${h.title} • ${h.name}`;
+  $('hdChar').innerHTML = renderHeroArt(h, '100%');
+  $('hdPower').textContent = (h.atk * 9).toLocaleString('id-ID');
+  $('hdLv').textContent = h.lv;
+  $('hdRole').textContent = h.role;
+  $('hdHp').textContent = h.hp;
+  $('hdAtk').textContent = h.atk;
+  $('hdSkills').innerHTML = skills.map((s, si) => `
+    <div class="sk-box" onclick="showSkill('${h.id}', ${si})">${s.ic}<small>${s.type}</small></div>
+  `).join('');
+  switchView('hero-detail');
+}
+
+function showSkill(heroId, skillIdx) {
+  const s = (HERO_SKILLS[heroId] || HERO_SKILLS.kirana)[skillIdx];
+  openInfo(`${s.ic} ${s.name} [${s.type}]`, `<p>${s.desc}</p>`);
+}
+
+function upgradeHero() {
+  const h = state.heroes[selectedHeroIdx];
+  if (state.gold < 100000) { openInfo('Gold Kurang', 'Kumpulkan Gold di Campaign atau Idle Chest.'); return; }
+  state.gold -= 100000; h.lv++; h.atk += 1200; state.power += 10800;
+  save(); openHeroDetail(selectedHeroIdx);
+}
+
+function attackEnemy(mult = 1) {
+  const u = $('bh0'); if (u) { u.classList.add('lunge'); setTimeout(() => u.classList.remove('lunge'), 180); }
+  const en = $('battleEnemy'); if (en) { en.classList.add('hit'); setTimeout(() => en.classList.remove('hit'), 160); }
+  const dmg = Math.floor(18 * mult);
+  state.enemyHp -= dmg;
+  const p = document.createElement('div');
+  p.className = 'dmg-pop'; p.textContent = mult > 1 ? `ULT -${dmg}!` : `-${dmg}`;
+  p.style.right = '14%'; p.style.bottom = '110px';
+  $('view-battle').appendChild(p); setTimeout(() => p.remove(), 800);
+  if (state.enemyHp <= 0) {
+    state.stage++; state.gold += 250000; state.gems += 30;
+    state.enemyMaxHp += 25; state.enemyHp = state.enemyMaxHp;
+    save();
+  }
+  render();
+}
+
+function claimIdle() {
+  state.gold += 150000; state.gems += 50; save(); render();
+  openInfo('Idle Reward', 'Berhasil klaim +150K Gold dan +50 Permata!');
+}
+
+function doWish(count) {
+  const cost = count * 150;
+  if (state.gems < cost) { openInfo('Permata Kurang', 'Klik tanda + di atas untuk Mode Uji.'); return; }
+  state.gems -= cost; state.pity = Math.min(1000, state.pity + count * 10);
+  const pool = [
+    { name: 'Kirana', img: 'assets/heroes/kirana.png', title: 'Ratu Api', rarity: 'SSR', emoji: '🔥', color: '#ffd700' },
+    { name: 'Bening', img: 'assets/heroes/bening.png', title: 'Dewi Embun', rarity: 'SSR', emoji: '❄️', color: '#ffd700' },
+    { name: 'Mentari', img: 'assets/heroes/mentari.png', title: 'Ksatria Fajar', rarity: 'SSR', emoji: '🌟', color: '#ffd700' },
+    { name: 'Salju', img: 'assets/heroes/salju.png', title: 'Putri Es', rarity: 'SR', emoji: '💎', color: '#c06bff' },
+    { name: 'Ratri', img: 'assets/heroes/ratri.png', title: 'Penyihir Malam', rarity: 'SR', emoji: '🌙', color: '#c06bff' },
+    { name: 'Srikandi', img: 'assets/heroes/srikandi.png', title: 'Penjaga Pedang', rarity: 'R', emoji: '⚔️', color: '#56b4ff' }
+  ];
+  const pick = count === 10 || Math.random() < 0.25 ? pool[Math.floor(Math.random() * 3)] : pool[3 + Math.floor(Math.random() * 3)];
+  const ov = $('wishOverlay'), card = $('wishCard');
+  $('meteorCore').style.boxShadow = `0 0 28px 10px ${pick.color}, 0 0 55px 18px #fff`;
+  $('meteorTail').style.background = `linear-gradient(90deg, transparent, ${pick.color}, #fff)`;
+  $('wArt').innerHTML = renderHeroArt(pick, '100%');
+  $('wStars').textContent = pick.rarity === 'SSR' ? '⭐⭐⭐⭐⭐' : pick.rarity === 'SR' ? '⭐⭐⭐⭐' : '⭐⭐⭐';
+  $('wName').textContent = pick.name;
+  $('wSub').textContent = `${pick.rarity} • ${pick.title}`;
+  card.style.borderColor = pick.color;
+  ov.classList.remove('anim-meteor', 'anim-flash'); card.classList.remove('show');
+  ov.classList.add('active'); void ov.offsetWidth;
+  ov.classList.add('anim-meteor');
+  setTimeout(() => ov.classList.add('anim-flash'), 1000);
+  setTimeout(() => card.classList.add('show'), 1300);
+  save(); render();
+}
+function closeWish() {
+  $('wishOverlay').classList.remove('active', 'anim-meteor', 'anim-flash');
+  $('wishCard').classList.remove('show');
+}
+function openInfo(t, b) {
+  $('mTitle').textContent = t; $('mBody').innerHTML = b;
+  $('modal').style.display = 'flex';
+}
+function openDev() {
+  openInfo('Mode Uji Pengembang', `<p>Tambah sumber daya instan untuk uji coba:</p>
+    <button class="action" onclick="state.gold+=5000000;state.gems+=2000;save();render();">🎁 +5M Gold &amp; +2000 Permata</button>`);
+}
+
+setInterval(() => {
+  if (autoBattle && $('view-battle').classList.contains('active')) {
+    attackEnemy(1);
+  }
+}, 1400);
+
+load(); render();
+</script>
+</body>
+</html>
